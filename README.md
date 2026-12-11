@@ -33,6 +33,11 @@ jarvis scan
 jarvis list --min-score 55
 jarvis show 1
 jarvis shortlist 1
+jarvis prepare 1
+jarvis approvals
+jarvis approve 1
+jarvis applied 1
+jarvis applications
 jarvis skip 2 "Requires a completed degree"
 jarvis add https://example.org/careers/role
 jarvis add --text posting.txt
@@ -43,7 +48,9 @@ jarvis status
 
 `jarvis why ID` shows the rule breakdown, model score when available, deadline boost and source. Listings pasted as text use a local identifier. Live verification records explicit closures and leaves uncertain pages eligible for rechecking. A blocked source falls back to manual intake. Indeed and Naukri may block search entirely.
 
-For Telegram, create a private bot with BotFather, set the token locally and run `jarvis telegram-setup` with the server stopped. Send the bot a private message and put the printed ID in `TELEGRAM_OWNER_CHAT_ID`. Start `make run` for polling, scheduled discovery and catch-up after sleep. The bot accepts `/today`, `/top`, `/show ID`, `/shortlist ID`, `/skip ID`, `/add URL` and `/status` from the owner. Without Telegram, `jarvis digest` previews due items locally and leaves the queue intact.
+For Telegram, create a private bot with BotFather, set the token locally and run `jarvis telegram-setup` with the server stopped. Send the bot a private message and put the printed ID in `TELEGRAM_OWNER_CHAT_ID`. Start `make run` for polling, scheduled discovery and catch-up after sleep. The bot accepts `/today`, `/top`, `/show ID`, `/shortlist ID`, `/skip ID`, `/prepare ID`, `/pending`, `/approve ID`, `/reject ID`, `/applied ID`, `/add URL` and `/status` from the owner. Without Telegram, `jarvis digest` previews due items locally and leaves the queue intact.
+
+Application preparation requires a complete `config/profile.yaml` (`jarvis profile validate` must pass with no `TODO` values). Running `jarvis prepare ID` or `/prepare ID` writes `resume.pdf`, `cover_letter.pdf`, `cover_letter.md`, `answers.md`, and `provenance.json` under `data/outputs/<id>/`, transitions the opportunity and application to `prepared`, and creates a pending approval row hashed over the generated package files. Editing any package file after approval invalidates the approval. After reviewing and approving (`jarvis approve ID` or `/approve ID`), submit manually on the company site and record `jarvis applied ID` (or `/applied ID`) to schedule a 7-day follow-up reminder. Nothing is ever sent or submitted automatically.
 
 Digest delivery observes local quiet hours, focus blocks and the daily cap. If `jarvis status` reports an uncertain delivery after a lost acknowledgement, check the chat, then use `jarvis delivery ID --received` or `jarvis delivery ID --retry`. During the seven-day acceptance trial, shortlist items you consider worth applying to. Status reports the number delivered and shortlisted in the past seven days.
 

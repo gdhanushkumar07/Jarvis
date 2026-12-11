@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page {
+      size: A4;
+      margin: 10mm 12mm;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      font-size: 9.5pt;
+      line-height: 1.32;
+      color: #111827;
+      margin: 0;
+    }
+    h1 {
+      font-size: 16pt;
+      margin: 0 0 2px 0;
+      letter-spacing: 0.2px;
+    }
+    .contact {
+      font-size: 8.5pt;
+      color: #374151;
+      margin-bottom: 6px;
+    }
+    .summary {
+      margin: 4px 0 8px 0;
+      color: #1f2937;
+    }
+    h2 {
+      font-size: 10pt;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      border-bottom: 1px solid #d1d5db;
+      padding-bottom: 2px;
+      margin: 8px 0 4px 0;
+      color: #111827;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .item-title {
+      font-weight: 600;
+    }
+    .meta {
+      font-size: 8.5pt;
+      color: #4b5563;
+    }
+    ul {
+      margin: 2px 0 5px 15px;
+      padding: 0;
+    }
+    li {
+      margin-bottom: 2px;
+    }
+    .skills-line {
+      margin: 2px 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>{{ identity.name }}</h1>
+  <div class="contact">
+    {{ identity.location }} | {{ identity.email }} | {{ identity.phone }}
+    {% if identity.links.github %} | {{ identity.links.github }}{% endif %}
+    {% if identity.links.linkedin %} | {{ identity.links.linkedin }}{% endif %}
+    {% if identity.links.portfolio %} | {{ identity.links.portfolio }}{% endif %}
+  </div>
+
+  {% if summary_line %}
+  <div class="summary">{{ summary_line }}</div>
+  {% endif %}
+
+  <h2>Education</h2>
+  {% for edu in education %}
+  <div class="row">
+    <span class="item-title">{{ edu.degree }} — {{ edu.institution }}</span>
+    <span class="meta">{{ edu.stage }} | Class of {{ edu.graduation_year }} | CGPA: {{ edu.cgpa }}</span>
+  </div>
+  {% endfor %}
+
+  <h2>Skills</h2>
+  {% if skills_to_emphasise %}
+  <div class="skills-line"><strong>Relevant:</strong> {{ skills_to_emphasise | join(", ") }}</div>
+  {% endif %}
+  <div class="skills-line"><strong>Core:</strong> {{ skills.strong | join(", ") }}</div>
+  {% if skills.working %}
+  <div class="skills-line"><strong>Working:</strong> {{ skills.working | join(", ") }}</div>
+  {% endif %}
+
+  {% if projects %}
+  <h2>Projects</h2>
+  {% for project in projects %}
+  <div class="row">
+    <span class="item-title">{{ project.name }}</span>
+    <span class="meta">{{ project.tech | join(", ") }}</span>
+  </div>
+  {% if project.summary %}
+  <div class="meta">{{ project.summary }}</div>
+  {% endif %}
+  {% if project.bullets %}
+  <ul>
+    {% for bullet in project.bullets %}
+    <li>{{ bullet.text }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endfor %}
+  {% endif %}
+
+  {% if experience %}
+  <h2>Experience</h2>
+  {% for exp in experience %}
+  <div class="row">
+    <span class="item-title">{{ exp.title }} — {{ exp.organization }}</span>
+    {% if exp.period %}<span class="meta">{{ exp.period }}</span>{% endif %}
+  </div>
+  {% if exp.bullets %}
+  <ul>
+    {% for bullet in exp.bullets %}
+    <li>{{ bullet.text }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endfor %}
+  {% endif %}
+</body>
+</html>

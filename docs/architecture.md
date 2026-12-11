@@ -15,3 +15,9 @@ The CLI and scheduled jobs call the same discovery workflow. A workflow lease pr
 Public site requests run asynchronously. JobSpy and model calls run on worker threads. The model receives a compact profile and delimited posting text. Validated responses enter SQLite's model cache. Each assessment stores the rule contributions, model result, filter reasons and source linkage.
 
 FastAPI's lifespan owns APScheduler and Telegram polling. Missed schedules are checked on startup and every 30 minutes. Digest records survive restarts. Quiet hours, focus windows and daily limits are checked again at delivery. Owner actions use the state machine and write audit events.
+
+## Phase 2 preparation and approvals
+
+Application preparation requires a validated complete owner profile (`TODO`-free). Resume selection only references profile bullet and project IDs and renders a single-page PDF with WeasyPrint. Cover letters pass deterministic and model fact checking before rendering, and application answers reuse verified profile facts. All artifacts and file hashes are recorded in `data/outputs/<id>/provenance.json`.
+
+Preparation transitions both the opportunity and application to `prepared` inside one transaction and creates a hashed `application_package` approval row. Approval via CLI or Telegram verifies expiry and file hashes and advances the application to `approved`. Recording manual submission (`/applied` or `jarvis applied`) re-verifies the approval and schedules a follow-up date.

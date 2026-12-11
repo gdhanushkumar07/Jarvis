@@ -33,3 +33,15 @@ class FitAssessment(BaseModel):
         if self.qualifies != "no" and not (self.reasons_for and self.reasons_against):
             raise ValueError("Provide both supporting reasons and reservations")
         return self
+
+
+class ResumeSelection(BaseModel):
+    summary_line: str = Field(max_length=220)
+    project_ids: list[str] = Field(max_length=4)
+    bullet_ids: list[str] = Field(max_length=10)
+    skills_to_emphasise: list[str] = Field(default_factory=list, max_length=10)
+
+
+class FactCheckResult(BaseModel):
+    unsupported_claims: list[str] = Field(default_factory=list)
+    verdict: Literal["supported", "has_unsupported_claims"]

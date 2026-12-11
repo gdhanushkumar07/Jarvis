@@ -25,4 +25,4 @@ app = FastAPI(title="JARVIS", lifespan=lifespan)
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "phase": 1}
+    return {"status": "ok", "phase": 2}

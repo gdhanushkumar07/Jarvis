@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm 20mm;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.5;
+      color: #111827;
+      margin: 0;
+    }
+    .header {
+      border-bottom: 1px solid #d1d5db;
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 15pt;
+      margin: 0 0 2px 0;
+    }
+    .contact {
+      font-size: 9pt;
+      color: #4b5563;
+    }
+    .role {
+      font-size: 9.5pt;
+      color: #374151;
+      margin-bottom: 14px;
+    }
+    p {
+      margin: 0 0 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>{{ identity.name }}</h1>
+    <div class="contact">{{ identity.location }} | {{ identity.email }} | {{ identity.phone }}</div>
+  </div>
+  <div class="role">Application: {{ role_title }} — {{ company }}</div>
+  {% for para in paragraphs %}
+  <p>{{ para }}</p>
+  {% endfor %}
+</body>
+</html>

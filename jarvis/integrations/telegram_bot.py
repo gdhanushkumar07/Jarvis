@@ -13,6 +13,12 @@ from telegram.ext import (
     filters,
 )
 
+from jarvis.core.approvals import (
+    approve_item,
+    list_approvals,
+    mark_applied,
+    reject_item,
+)
 from jarvis.core.briefing import (
     DeliveryUncertain,
     change,
@@ -22,6 +28,7 @@ from jarvis.core.briefing import (
     status,
 )
 from jarvis.core.discovery import SavedFeed
+from jarvis.prep.package import prepare_application
 from jarvis.sources.manual import extract
 
 
@@ -43,12 +50,25 @@ class OwnerBot:
         if self.app:
             self.app.add_handler(
                 CommandHandler(
-                    ["today", "top", "show", "shortlist", "skip", "add", "status"],
+                    [
+                        "today",
+                        "top",
+                        "show",
+                        "shortlist",
+                        "skip",
+                        "prepare",
+                        "pending",
+                        "approve",
+                        "reject",
+                        "applied",
+                        "add",
+                        "status",
+                    ],
                     self.command,
                 )
             )
             self.app.add_handler(
-                CallbackQueryHandler(self.callback, pattern=r"^(sl|sk):\d+$")
+                CallbackQueryHandler(self.callback, pattern=r"^(sl|sk|pr|ap|rj):\d+$")
             )
             self.app.add_handler(
                 MessageHandler(filters.TEXT & ~filters.COMMAND, self.paste)
@@ -70,6 +90,7 @@ class OwnerBot:
                         f"Shortlist #{oid}", callback_data=f"sl:{oid}"
                     ),
                     InlineKeyboardButton(f"Skip #{oid}", callback_data=f"sk:{oid}"),
+                    InlineKeyboardButton(f"Prepare #{oid}", callback_data=f"pr:{oid}"),
                 ]
                 for oid, _ in items
             ]
@@ -109,21 +130,67 @@ class OwnerBot:
                     "Check Telegram and reconcile this delivery"
                 ) from None
 
+    def _approval_markup(self, *approval_ids: int) -> InlineKeyboardMarkup:
+        return InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton(
+                        f"Approve #{aid}", callback_data=f"ap:{aid}"
+                    ),
+                    InlineKeyboardButton(
+                        f"Reject #{aid}", callback_data=f"rj:{aid}"
+                    ),
+                ]
+                for aid in approval_ids
+            ]
+        )
+
+    async def _prepare(self, oid: int) -> tuple[str, InlineKeyboardMarkup]:
+        res = await asyncio.to_thread(
+            prepare_application, self.rt.root, self.rt.db, self.rt.llm, oid
+        )
+        lines = [
+            f"Prepared #{res.opportunity_id} in {res.package_dir.relative_to(self.rt.root)}",
+            f"Files: {', '.join(res.files)}",
+            f"Approval #{res.approval_id} pending review.",
+        ]
+        if res.flagged_for_review:
+            lines.append("Cover letter flagged for owner review.")
+        lines.extend(res.warnings)
+        return "\n".join(lines), self._approval_markup(res.approval_id)
+
     async def callback(self, update, context):
         if not self.allowed(update):
             return
-        action, oid = update.callback_query.data.split(":")
+        action, raw_id = update.callback_query.data.split(":")
+        target_id = int(raw_id)
+        markup = None
+        detail_msg = None
         try:
-            reply = change(
-                self.rt,
-                int(oid),
-                "shortlisted" if action == "sl" else "dismissed",
-                "Owner Telegram decision",
-                expected="new",
-            )
-        except ValueError as exc:
+            if action in {"sl", "sk"}:
+                reply = change(
+                    self.rt,
+                    target_id,
+                    "shortlisted" if action == "sl" else "dismissed",
+                    "Owner Telegram decision",
+                    expected="new",
+                )
+            elif action == "pr":
+                detail_msg, markup = await self._prepare(target_id)
+                reply = f"Prepared #{target_id}"
+            elif action == "ap":
+                reply = approve_item(
+                    self.rt.db, target_id, via="telegram", root=self.rt.root
+                )
+            else:
+                reply = reject_item(self.rt.db, target_id, via="telegram")
+        except (ValueError, OSError) as exc:
             reply = str(exc)
         await update.callback_query.answer(reply[:180])
+        if detail_msg and update.callback_query.message:
+            await update.callback_query.message.reply_text(
+                detail_msg[:4000], reply_markup=markup, disable_web_page_preview=True
+            )
 
     async def paste(self, update, context):
         if self.allowed(update):
@@ -153,6 +220,7 @@ class OwnerBot:
             return
         cmd = update.message.text.split()[0].split("@")[0]
         args = context.args or []
+        markup = None
         try:
             if cmd == "/add":
                 if not args:
@@ -172,13 +240,43 @@ class OwnerBot:
                     "dismissed" if cmd == "/skip" else "shortlisted",
                     " ".join(args[1:]) or "Owner Telegram decision",
                 )
+            elif cmd == "/prepare":
+                reply, markup = await self._prepare(int(args[0]))
+            elif cmd == "/pending":
+                rows = list_approvals(self.rt.db, status="pending")
+                if not rows:
+                    reply = "No pending approvals"
+                else:
+                    reply = "\n".join(
+                        f"#{r['id']} {r['summary'] or r['type']} (expires {r['expires_at'][:10]})"
+                        for r in rows
+                    )
+                    markup = self._approval_markup(*(r["id"] for r in rows[:5]))
+            elif cmd == "/approve":
+                reply = approve_item(
+                    self.rt.db, int(args[0]), via="telegram", root=self.rt.root
+                )
+            elif cmd == "/reject":
+                reply = reject_item(
+                    self.rt.db,
+                    int(args[0]),
+                    via="telegram",
+                    reason=" ".join(args[1:]) or "Owner rejected",
+                )
+            elif cmd == "/applied":
+                message, warnings = mark_applied(
+                    self.rt.db, int(args[0]), root=self.rt.root
+                )
+                reply = "\n".join([message, *warnings])
             else:
                 reply = status(self.rt)
-        except (ValueError, IndexError):
-            reply = "Check the opportunity ID or command arguments"
+        except (ValueError, IndexError, OSError) as exc:
+            reply = str(exc) if isinstance(exc, (ValueError, OSError)) else "Check the opportunity ID or command arguments"
         for i in range(0, len(reply), 4000):
             await update.message.reply_text(
-                reply[i : i + 4000], disable_web_page_preview=True
+                reply[i : i + 4000],
+                reply_markup=markup if i == 0 else None,
+                disable_web_page_preview=True,
             )
 
     async def start(self):

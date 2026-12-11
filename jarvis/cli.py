@@ -202,3 +202,84 @@ def delivery(id: int, received: bool = typer.Option(..., "--received/--retry")):
     with runtime() as rt:
         reconcile(rt, id, received)
         typer.echo("Marked received" if received else "Returned to digest queue")
+
+
+@app.command()
+def prepare(id: int):
+    """Prepare a tailored resume, cover letter, answers, and approval request."""
+    from jarvis.prep.package import prepare_application
+
+    with runtime() as rt:
+        res = prepare_application(rt.root, rt.db, rt.llm, id)
+        lines = [
+            f"Prepared #{res.opportunity_id} in {res.package_dir.relative_to(rt.root)}",
+            f"Files: {', '.join(res.files)}",
+            f"Approval #{res.approval_id} pending (run `jarvis approve {res.approval_id}` after review)",
+        ]
+        if res.flagged_for_review:
+            lines.append("Cover letter flagged for owner review (check cover_letter.md)")
+        lines.extend(res.warnings)
+        typer.echo("\n".join(lines))
+
+
+@app.command()
+def approvals(status: str = "pending"):
+    """List approval queue items."""
+    from jarvis.core.approvals import list_approvals
+
+    with runtime() as rt:
+        rows = list_approvals(rt.db, status=status or None)
+        if not rows:
+            typer.echo("No approvals")
+            return
+        for row in rows:
+            typer.echo(
+                f"#{row['id']} [{row['status']}] {row['summary'] or row['type']} (expires {row['expires_at']})"
+            )
+
+
+@app.command()
+def approve(id: int):
+    """Approve a pending package or action."""
+    from jarvis.core.approvals import approve_item
+
+    with runtime() as rt:
+        typer.echo(approve_item(rt.db, id, via="cli", root=rt.root))
+
+
+@app.command()
+def reject(id: int, reason: str = typer.Argument("Owner rejected")):
+    """Reject a pending approval."""
+    from jarvis.core.approvals import reject_item
+
+    with runtime() as rt:
+        typer.echo(reject_item(rt.db, id, via="cli", reason=reason))
+
+
+@app.command()
+def applied(id: int, follow_up_days: int = 7):
+    """Mark an opportunity as manually applied by the owner."""
+    from jarvis.core.approvals import mark_applied
+
+    with runtime() as rt:
+        message, warnings = mark_applied(
+            rt.db, id, follow_up_days=follow_up_days, root=rt.root
+        )
+        typer.echo("\n".join([message, *warnings]))
+
+
+@app.command()
+def applications(stage: str | None = None):
+    """List tracked applications and suggested follow-up dates."""
+    from jarvis.core.approvals import list_applications
+
+    with runtime() as rt:
+        rows = list_applications(rt.db, stage=stage)
+        if not rows:
+            typer.echo("No applications")
+            return
+        for row in rows:
+            follow = f" | follow-up {row['follow_up_at'][:10]}" if row["follow_up_at"] else ""
+            typer.echo(
+                f"#{row['id']} opp #{row['opportunity_id']} [{row['stage']}] {row['title']} — {row['company']}{follow}"
+            )
