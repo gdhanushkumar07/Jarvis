@@ -7,3 +7,11 @@ Alembic owns schema changes. Revision 0001 includes the audited SQL, indexes and
 The registry binds approval to a tool and the names and contents of its input artifacts. Execution uses the same immutable byte snapshot that passed verification. A lease identifies its holder by workflow, PID and acquisition time. State changes and their audit events share the caller's transaction.
 
 Uvicorn serves FastAPI on loopback. The phase boundary leaves discovery, scheduler jobs, model calls and Telegram polling for Phase 1.
+
+## Phase 1 runtime
+
+The CLI and scheduled jobs call the same discovery workflow. A workflow lease protects writes across the service and CLI. Source-level transactions track fetch attempts, and each listing and score commit together. Successful fetches record conditional HTTP validators. Canonical URLs identify postings and fuzzy description comparisons group duplicates.
+
+Public site requests run asynchronously. JobSpy and model calls run on worker threads. The model receives a compact profile and delimited posting text. Validated responses enter SQLite's model cache. Each assessment stores the rule contributions, model result, filter reasons and source linkage.
+
+FastAPI's lifespan owns APScheduler and Telegram polling. Missed schedules are checked on startup and every 30 minutes. Digest records survive restarts. Quiet hours, focus windows and daily limits are checked again at delivery. Owner actions use the state machine and write audit events.

@@ -10,7 +10,7 @@ from jarvis.db.session import engine_for
 
 @pytest.fixture(autouse=True)
 def offline():
-    disable_socket()
+    disable_socket(allow_unix_socket=True)
     yield
     enable_socket()
 

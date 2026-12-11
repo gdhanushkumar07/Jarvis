@@ -242,7 +242,7 @@ def test_migration_takes_readable_preupgrade_backup(tmp_path):
 def test_local_api():
     from jarvis.main import health
 
-    assert health() == {"status": "ok", "phase": 0}
+    assert health() == {"status": "ok", "phase": 1}
 
 
 def test_init_logs_only_operational_event(root):

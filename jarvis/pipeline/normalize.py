@@ -1,6 +1,7 @@
 import html
 import re
 import unicodedata
+from functools import lru_cache
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
@@ -15,6 +16,7 @@ def clean_text(raw: str, limit: int = 12000) -> str:
     )[:limit]
 
 
+@lru_cache(maxsize=2048)
 def normalize_company(value: str) -> str:
     return re.sub(
         r"(?:[\s,.]+(?:pvt\.?\s+ltd|private limited|inc|ltd)\.?)+$",

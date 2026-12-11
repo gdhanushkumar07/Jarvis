@@ -1,0 +1,5 @@
+{
+  "fixture-greenhouse": [{"source":"greenhouse","url":"https://example.org/jobs/1?utm_source=test","title":"Python Developer","company":"Sample Lab","location":"Hyderabad, India","description":"Build Python and FastAPI services for machine learning."}],
+  "fixture-lever": [{"source":"lever","url":"https://example.org/jobs/2","title":"AI/ML Intern","company":"Example Research","location":"Remote","description":"Train ML models in Python and C++."}],
+  "fixture-ashby": [{"source":"ashby","url":"https://example.org/jobs/3","title":"Backend Developer","company":"Sample Systems","location":"India","description":"Use Python, FastAPI and Git/GitHub to maintain services."}]
+}

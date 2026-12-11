@@ -24,7 +24,7 @@ include = ["jarvis*"]
 
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "function"
-addopts = "--disable-socket"
+addopts = "--disable-socket --allow-unix-socket"
 
 [tool.mypy]
 ignore_missing_imports = true
@@ -34,3 +34,4 @@ target-version = "py311"
 
 [tool.setuptools.package-data]
 "jarvis.db" = ["migrations/versions/*.sql"]
+"jarvis.llm" = ["prompts/*.md"]

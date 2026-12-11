@@ -1,0 +1,213 @@
+import asyncio
+import time
+
+import httpx
+from dotenv import dotenv_values
+from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.error import BadRequest, NetworkError, RetryAfter, TelegramError
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    MessageHandler,
+    filters,
+)
+
+from jarvis.core.briefing import (
+    DeliveryUncertain,
+    change,
+    details,
+    digest,
+    listings,
+    status,
+)
+from jarvis.core.discovery import SavedFeed
+from jarvis.sources.manual import extract
+
+
+def credentials(rt):
+    env = dotenv_values(rt.root / ".env", interpolate=False)
+    return env.get("TELEGRAM_BOT_TOKEN"), env.get("TELEGRAM_OWNER_CHAT_ID")
+
+
+class OwnerBot:
+    def __init__(self, rt):
+        self.rt = rt
+        token, self.owner = credentials(rt)
+        self.app = (
+            Application.builder().token(token).build()
+            if rt.cfg.notifications.telegram.enabled and token and self.owner
+            else None
+        )
+        self.last = 0.0
+        if self.app:
+            self.app.add_handler(
+                CommandHandler(
+                    ["today", "top", "show", "shortlist", "skip", "add", "status"],
+                    self.command,
+                )
+            )
+            self.app.add_handler(
+                CallbackQueryHandler(self.callback, pattern=r"^(sl|sk):\d+$")
+            )
+            self.app.add_handler(
+                MessageHandler(filters.TEXT & ~filters.COMMAND, self.paste)
+            )
+
+    def allowed(self, update):
+        return (
+            update.effective_chat
+            and update.effective_chat.type == "private"
+            and str(update.effective_chat.id) == self.owner
+        )
+
+    async def send(self, items):
+        body = "\n\n".join(text for _, text in items)
+        keyboard = InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton(
+                        f"Shortlist #{oid}", callback_data=f"sl:{oid}"
+                    ),
+                    InlineKeyboardButton(f"Skip #{oid}", callback_data=f"sk:{oid}"),
+                ]
+                for oid, _ in items
+            ]
+        )
+        for attempt in range(2):
+            await asyncio.sleep(max(0, 1 + self.last - time.monotonic()))
+            self.last = time.monotonic()
+            try:
+                msg = await self.app.bot.send_message(
+                    self.owner,
+                    body[:4000],
+                    reply_markup=keyboard,
+                    disable_web_page_preview=True,
+                )
+                return msg.message_id
+            except RetryAfter as exc:
+                if attempt:
+                    raise
+                delay = exc.retry_after
+                await asyncio.sleep(
+                    delay.total_seconds() if hasattr(delay, "total_seconds") else delay
+                )
+
+            except BadRequest:
+                raise
+            except NetworkError as exc:
+                cause = exc.__cause__
+                if isinstance(
+                    cause, (httpx.ConnectError, httpx.ConnectTimeout)
+                ) or type(cause).__name__ in {
+                    "ConnectError",
+                    "ConnectTimeout",
+                    "PoolTimeout",
+                }:
+                    raise
+                raise DeliveryUncertain(
+                    "Check Telegram and reconcile this delivery"
+                ) from None
+
+    async def callback(self, update, context):
+        if not self.allowed(update):
+            return
+        action, oid = update.callback_query.data.split(":")
+        try:
+            reply = change(
+                self.rt,
+                int(oid),
+                "shortlisted" if action == "sl" else "dismissed",
+                "Owner Telegram decision",
+                expected="new",
+            )
+        except ValueError as exc:
+            reply = str(exc)
+        await update.callback_query.answer(reply[:180])
+
+    async def paste(self, update, context):
+        if self.allowed(update):
+            await self.add(update, update.message.text.strip())
+
+    async def add(self, update, value):
+        try:
+            job = await extract(
+                self.rt.http,
+                self.rt.llm,
+                **(
+                    {"url": value}
+                    if value.startswith(("https://", "http://"))
+                    else {"text": value}
+                ),
+            )
+            result = await self.rt.scan([SavedFeed("manual", [job])])
+            reply = (
+                "Could not save this listing" if result["failed"] else "Saved listing"
+            )
+        except (ValueError, OSError):
+            reply = "Cannot read this listing. Paste its text instead."
+        await update.message.reply_text(reply)
+
+    async def command(self, update, context):
+        if not self.allowed(update):
+            return
+        cmd = update.message.text.split()[0].split("@")[0]
+        args = context.args or []
+        try:
+            if cmd == "/add":
+                if not args:
+                    raise ValueError("Use /add URL or paste listing text")
+                return await self.add(update, " ".join(args))
+            if cmd == "/today":
+                sent = await digest(self.rt, self.send)
+                reply = f"{len(sent)} digest items"
+            elif cmd == "/top":
+                reply = "\n".join(listings(self.rt)[:10]) or "No matches"
+            elif cmd == "/show":
+                reply = details(self.rt, int(args[0]))
+            elif cmd in {"/skip", "/shortlist"}:
+                reply = change(
+                    self.rt,
+                    int(args[0]),
+                    "dismissed" if cmd == "/skip" else "shortlisted",
+                    " ".join(args[1:]) or "Owner Telegram decision",
+                )
+            else:
+                reply = status(self.rt)
+        except (ValueError, IndexError):
+            reply = "Check the opportunity ID or command arguments"
+        for i in range(0, len(reply), 4000):
+            await update.message.reply_text(
+                reply[i : i + 4000], disable_web_page_preview=True
+            )
+
+    async def start(self):
+        if self.app:
+            await self.app.initialize()
+            await self.app.start()
+            await self.app.updater.start_polling(bootstrap_retries=0)
+
+    async def stop(self):
+        if self.app:
+            if self.app.updater.running:
+                await self.app.updater.stop()
+            if self.app.running:
+                await self.app.stop()
+            await self.app.shutdown()
+
+
+async def setup(rt):
+    token, _ = credentials(rt)
+    if not token:
+        raise ValueError("Set TELEGRAM_BOT_TOKEN in the local .env first")
+    try:
+        async with Bot(token) as bot:
+            while True:
+                for update in await bot.get_updates(timeout=25):
+                    if (
+                        update.effective_chat
+                        and update.effective_chat.type == "private"
+                    ):
+                        return update.effective_chat.id
+    except TelegramError:
+        raise ValueError("Telegram setup could not connect") from None

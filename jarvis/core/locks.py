@@ -46,7 +46,8 @@ def acquire(engine, name: str) -> Lease | None:
         if result.rowcount:
             return lease
         row = conn.execute(select(Lock.__table__).where(Lock.name == name)).one()
-        if datetime.fromisoformat(row.expires_at) <= now and not alive(row.owner_pid):
+        # This SQLite database is local. A dead PID cannot renew or act on its lease.
+        if not alive(row.owner_pid):
             conn.execute(update(Lock).where(Lock.name == name).values(**values))
             return lease
     return None

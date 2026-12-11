@@ -1,8 +1,11 @@
+import asyncio
+import json
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
 import typer
+from telegram.error import TelegramError
 
 from jarvis.bootstrap import initialize
 from jarvis.db.backup import backup as snapshot
@@ -18,6 +21,12 @@ app.add_typer(profile, name="profile")
 def friendly_errors():
     try:
         yield
+    except TelegramError:
+        typer.echo(
+            "Telegram unavailable. Check local bot settings and the delivery queue.",
+            err=True,
+        )
+        raise typer.Exit(1) from None
     except (ValueError, OSError, sqlite3.Error) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(1) from None
@@ -63,3 +72,133 @@ def migrate():
     with friendly_errors():
         upgrade(root / settings(root).db_path, root / "data/backups")
         typer.echo("Database at head")
+
+
+@contextmanager
+def runtime():
+    from jarvis.core.discovery import Runtime
+
+    with friendly_errors():
+        rt = Runtime(Path.cwd())
+        try:
+            yield rt
+        finally:
+            rt.close()
+
+
+@app.command()
+def scan(source: str | None = None, fixtures: Path | None = None):
+    """Discover postings from configured boards or local fixture feeds."""
+    from jarvis.core.discovery import fixture_feeds
+
+    with runtime() as rt:
+        counts = asyncio.run(
+            rt.scan(fixture_feeds(fixtures) if fixtures else None, source)
+        )
+        typer.echo(json.dumps(counts))
+        if counts["failed"] and counts["failed"] == counts["sources"]:
+            raise typer.Exit(1)
+
+
+@app.command()
+def add(url: str | None = typer.Argument(None), text: Path | None = None):
+    """Add an owner-supplied URL or local text file."""
+    from jarvis.core.discovery import SavedFeed
+    from jarvis.sources.manual import extract
+
+    with runtime() as rt:
+        if bool(url) == bool(text):
+            raise ValueError("Supply one URL or --text FILE")
+
+        async def intake():
+            job = await extract(
+                rt.http, rt.llm, url=url, text=text.read_text() if text else None
+            )
+            return await rt.scan([SavedFeed("manual", [job])])
+
+        typer.echo(json.dumps(asyncio.run(intake())))
+
+
+@app.command("list")
+def list_jobs(status: str = "new", min_score: float | None = None):
+    from jarvis.core.briefing import listings
+
+    with runtime() as rt:
+        typer.echo("\n".join(listings(rt, status, min_score)) or "No matches")
+
+
+@app.command()
+@app.command("why")
+def show(id: int):
+    from jarvis.core.briefing import details
+
+    with runtime() as rt:
+        typer.echo(details(rt, id))
+
+
+@app.command()
+def shortlist(id: int):
+    from jarvis.core.briefing import change
+
+    with runtime() as rt:
+        typer.echo(change(rt, id, "shortlisted", "Owner shortlist"))
+
+
+@app.command()
+def skip(id: int, reason: str = typer.Argument("Owner skip")):
+    from jarvis.core.briefing import change
+
+    with runtime() as rt:
+        typer.echo(change(rt, id, "dismissed", reason))
+
+
+@app.command()
+def verify():
+    from jarvis.core.briefing import verify_active
+
+    with runtime() as rt:
+        typer.echo(f"Checked {asyncio.run(verify_active(rt))} postings")
+
+
+@app.command()
+def digest():
+    """Deliver available items to the owner, or preview locally when Telegram is offline."""
+    from jarvis.core.briefing import digest as deliver
+    from jarvis.integrations.telegram_bot import OwnerBot
+
+    with runtime() as rt:
+        bot = OwnerBot(rt)
+
+        async def run_digest():
+            if bot.app:
+                async with bot.app.bot:
+                    return await deliver(rt, bot.send)
+            return await deliver(rt)
+
+        typer.echo("\n\n".join(asyncio.run(run_digest())) or "No due items")
+
+
+@app.command()
+def status():
+    from jarvis.core.briefing import status as report
+
+    with runtime() as rt:
+        typer.echo(report(rt))
+
+
+@app.command()
+def telegram_setup():
+    from jarvis.integrations.telegram_bot import setup
+
+    with runtime() as rt:
+        typer.echo(asyncio.run(setup(rt)))
+
+
+@app.command("delivery")
+def delivery(id: int, received: bool = typer.Option(..., "--received/--retry")):
+    """Resolve an uncertain delivery after checking the owner's Telegram chat."""
+    from jarvis.core.briefing import reconcile
+
+    with runtime() as rt:
+        reconcile(rt, id, received)
+        typer.echo("Marked received" if received else "Returned to digest queue")
