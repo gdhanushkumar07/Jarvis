@@ -1,0 +1,4 @@
+companies:
+  - { name: "Example AI Startup", ats: "greenhouse", board: "examplecompany" }
+  - { name: "Example Co",         ats: "lever",      board: "exampleco" }
+  - { name: "Example Labs",       ats: "ashby",      board: "examplelabs" }

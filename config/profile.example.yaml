@@ -1,0 +1,69 @@
+version: 1                       # bump when meaningfully edited; hash is also tracked
+identity:
+  name: "TODO"
+  email: "TODO"
+  phone: "TODO"
+  location: "Hyderabad, Telangana, India"
+  links: { github: "TODO", linkedin: "TODO", portfolio: "TODO" }
+education:
+  - degree: "B.E. Computer Science and Engineering"
+    institution: "Chaitanya Bharathi Institute of Technology (CBIT), Hyderabad"
+    graduation_year: 2028
+    stage: "3rd year"
+    cgpa: "TODO"
+targets:
+  roles:                          # used for matching and keyword search
+    - "AI/ML Intern"
+    - "Machine Learning Engineer Intern"
+    - "Applied AI Intern"
+    - "Python Developer"
+    - "Backend Developer"
+    - "Software Engineering Intern"
+  secondary_roles: ["MERN stack", "Full-stack"]
+  job_types: ["internship", "full-time"]      # full-time only if graduation-year eligible
+  locations: ["Hyderabad", "India", "Remote"]
+  remote_ok: true
+  min_stipend_inr_per_month: null              # null = no minimum
+availability:                      # owner fills; the system computes eligibility against the CURRENT date, never a hardcoded year
+  internship_windows: ["TODO e.g. summer 2027"]
+  can_start_after: "TODO"
+  notice_period: "none"
+skills:
+  strong:  ["Python", "C++", "Data Structures and Algorithms", "Machine Learning", "Data Analysis"]
+  working: ["React", "Node.js", "FastAPI", "Git/GitHub", "n8n"]
+  learning: ["LLMs", "AI agents"]
+interests: ["AI agents", "LLMs", "Generative AI", "Open source", "Research"]
+projects:                          # owner fills details; agent must never invent bullets
+  - id: purva-netra
+    name: "Purva Netra"
+    summary: "TODO"
+    tech: ["TODO"]
+    bullets: [ { id: pn-1, text: "TODO", tags: ["ml"] } ]
+  - id: skyguard-ai
+    name: "SkyGuard AI"
+    summary: "TODO"
+    tech: ["TODO"]
+    bullets: [ { id: sg-1, text: "TODO", tags: ["ml"] } ]
+  - id: contentiq
+    name: "ContentIQ"
+    summary: "TODO"
+    tech: ["TODO"]
+    bullets: [ { id: ciq-1, text: "TODO", tags: ["ai"] } ]
+  - id: tripzy
+    name: "Tripzy"
+    summary: "TODO"
+    tech: ["TODO"]
+    bullets: [ { id: tz-1, text: "TODO", tags: ["fullstack"] } ]
+experience: []                     # internships, hackathons, open source: same bullet format
+certifications: []
+rules:                             # plain-English rules the scorer must respect
+  dismiss_if:
+    - "Requires more than 2 years of experience"
+    - "Graduation year requirement excludes 2028"
+    - "Unpaid and not remote, unless it is a research position"
+  prefer:
+    - "AI/ML or backend focus"
+    - "Hyderabad, remote or well-known startups"
+writing_rules:
+  email_tone: "concise, specific, respectful, no flattery, under 150 words"
+  cover_letter_tone: "plain and factual, max 250 words, mention at most two projects"

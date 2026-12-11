@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>com.jarvis.agent</string>
+<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
+<key>ProgramArguments</key><array><string>{uvicorn}</string><string>jarvis.main:app</string><string>--host</string><string>127.0.0.1</string><string>--port</string><string>8000</string></array>
+<key>WorkingDirectory</key><string>{root}</string>
+<key>StandardOutPath</key><string>{stdout}</string>
+<key>StandardErrorPath</key><string>{stderr}</string>
+<key>EnvironmentVariables</key><dict><key>DYLD_FALLBACK_LIBRARY_PATH</key><string>/opt/homebrew/lib</string></dict>
+</dict></plist>

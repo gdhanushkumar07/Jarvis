@@ -1,0 +1,36 @@
+[project]
+name = "jarvis"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi", "uvicorn[standard]", "sqlalchemy>=2", "alembic", "pydantic>=2", "pydantic-settings",
+  "pyyaml", "python-dotenv", "httpx", "tenacity", "beautifulsoup4", "lxml", "rapidfuzz", "openai",
+  "python-jobspy", "apscheduler>=3.10,<4", "python-telegram-bot>=21", "typer", "structlog", "tzdata",
+  "jinja2", "weasyprint",
+  "google-api-python-client", "google-auth-oauthlib",   # used from Phase 3
+]
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "pytest-socket", "respx", "ruff", "mypy", "types-PyYAML"]
+
+[project.scripts]
+jarvis = "jarvis.cli:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["jarvis*"]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--disable-socket"
+
+[tool.mypy]
+ignore_missing_imports = true
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.setuptools.package-data]
+"jarvis.db" = ["migrations/versions/*.sql"]

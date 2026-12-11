@@ -1,0 +1,53 @@
+timezone: "Asia/Kolkata"            # IANA name; scheduler, quiet hours and display all use this. Storage is UTC.
+db_path: "data/jarvis.db"
+ram_gb: 8
+llm:
+  providers:                         # all OpenAI-compatible; verify base URLs in each provider's docs at build time
+    gemini:     { base_url: "https://generativelanguage.googleapis.com/v1beta/openai/", api_key_env: GEMINI_API_KEY }
+    groq:       { base_url: "https://api.groq.com/openai/v1", api_key_env: GROQ_API_KEY }
+    openrouter: { base_url: "https://openrouter.ai/api/v1", api_key_env: OPENROUTER_API_KEY }
+    ollama:     { base_url: "http://localhost:11434/v1", api_key_env: null }
+  routing:                           # ordered fallback list per tier; unavailable providers (no key, unreachable) are skipped
+    fast:
+      - { provider: ollama, model: "TODO-small-local-model" }
+      - { provider: groq,   model: "TODO-model" }
+    quality:
+      - { provider: gemini,     model: "TODO-model" }
+      - { provider: openrouter, model: "TODO-free-model" }
+  json_mode: auto                    # auto = try response_format json_object, on HTTP 400 retry without it
+  max_input_chars: { local: 6000, hosted: 12000 }   # local models get shorter inputs (small context windows)
+  privacy:
+    local_only_tasks: []             # task names routed ONLY to Ollama, e.g. [fit_assessment]; fail closed if Ollama is down
+  max_calls_per_day: 400             # self-imposed guard across all providers
+  max_concurrency: 2
+  request_timeout_seconds: 60
+schedule:                            # 5-field cron in `timezone`
+  discovery: "0 7,13,19 * * *"       # three scans/day
+  verify_active: "0 8 * * *"
+  daily_digest: "30 8 * * *"
+  weekly_summary: "0 18 * * 0"
+  catchup_if_older_than_hours: 8     # on startup/wake, run discovery if the last success is older than this
+  misfire_grace_hours: 6
+notifications:
+  telegram: { enabled: true, mode: polling }          # polling = no public URL needed
+  quiet_hours: { start: "23:00", end: "07:00" }
+  focus_blocks:                      # non-critical messages are held and released as one batched message afterwards
+    - { days: ["Mon","Tue","Wed","Thu","Fri"], start: "09:00", end: "13:00" }
+  max_digest_items: 10
+  levels: { critical_score: 85, high_score: 70, medium_score: 55 }
+  critical_deadline_days: 3
+scoring:
+  weights: { rule: 0.4, llm: 0.6 }
+  rule_weights: { role_title: 30, skill_overlap: 30, location: 15, recency: 10, watchlist: 10, stipend_present: 5 }
+  deadline_boost: { within_days_3: 10, within_days_7: 5 }
+  min_score_to_show: 55
+first_run:
+  notify_top_n: 10                   # first scan saves everything but notifies only the top N
+verification:
+  recheck_after_hours: 24
+  unknown_retry_hours: 12
+  expire_after_unknown_days: 14      # still never marked expired on evidence-free failures; only archived as "stale"
+retention_days: { llm_calls: 90, run_steps: 90, notifications: 180 }
+politeness:
+  default_delay_seconds: 2
+  user_agent: "JarvisPersonalAgent/0.1 (personal use; contact: TODO email)"

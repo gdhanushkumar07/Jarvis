@@ -1,0 +1,11 @@
+# Implementation decisions
+
+## Phase 0
+
+- The example contains required TODOs. Initialization and doctor check its structure. The owner-facing validation command additionally checks readiness and lists each unfinished field. This satisfies the two validation cases in section 11 and Appendix E.
+- The initial Alembic revision executes the audited SQL statement by statement within one transaction. SQLAlchemy models map all 19 ordinary tables. FTS5 and its three synchronization triggers are migration-owned.
+- Python 3.12 is the default checkout interpreter. The project retains the plan's Python 3.11 minimum. The package uses setuptools to install the CLI entry point. This adds a build dependency only.
+- The lease helper reclaims expired leases after the owning PID has exited. Renewal and release check the original acquisition timestamp as well as the PID. A second trigger can immediately report that the workflow is running.
+- Phase 0 exposes the local API and installs an optional launch agent for it. The phase gate places startup scheduling, Telegram polling, fixture scans and mid-scan recovery tests in Phase 1. Approval decisions via CLI and Telegram belong to Phase 2. The Phase 0 registry verifies durable approval records using offline tests.
+- Doctor makes read-only reachability requests for configured Telegram and LLM endpoints. For a configured Google OAuth client it probes Gmail's discovery document. Authenticated mailbox access requires Phase 3. With the shipped settings these checks report skipped.
+- The four provider URLs remain in the audited templates. The model identifiers remain placeholders until discovery is implemented and the owner's available model and quota can be checked. The daily call cap is an application setting. Provider limits vary by model and account. See [Gemini compatibility](https://ai.google.dev/gemini-api/docs/openai), [Gemini limits](https://ai.google.dev/gemini-api/docs/rate-limits), [Groq compatibility](https://console.groq.com/docs/openai), [Groq limits](https://console.groq.com/docs/rate-limits), [OpenRouter API](https://openrouter.ai/docs/api/reference/overview), [OpenRouter limits](https://openrouter.ai/docs/api/reference/limits) and [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility).

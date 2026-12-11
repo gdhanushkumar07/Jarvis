@@ -1,0 +1,4 @@
+searches:
+  - { term: "machine learning intern", location: "Hyderabad", sites: ["indeed","naukri"], hours_old: 72 }
+  - { term: "AI intern", location: "India", sites: ["indeed","naukri"], hours_old: 72 }
+  - { term: "python backend intern", location: "Remote", sites: ["indeed"], hours_old: 72 }
